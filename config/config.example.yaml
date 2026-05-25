@@ -1,0 +1,42 @@
+# B站直播弹幕抓取配置示例
+# 复制此文件为 config.yaml 并填入你的配置
+# cp config/config.example.yaml config/config.yaml
+room_id: 0                    # 直播间ID（必填）
+uid: 0                        # 用户UID（0=游客）
+cookie: ""                    # SESSDATA cookie（登录后获取完整用户名，可选）
+
+# 重连配置
+reconnect:
+  max_retries: 10             # 最大重试次数
+  base_delay: 2               # 基础延迟(秒)
+  max_delay: 60               # 最大延迟(秒)
+
+# 心跳配置
+heartbeat:
+  interval: 30                # 心跳间隔(秒)
+  timeout: 10                 # 心跳超时(秒)
+
+# 日志配置
+logging:
+  level: INFO                 # DEBUG/INFO/WARNING/ERROR
+  console: true               # 控制台输出
+  file: true                  # 文件输出
+  file_path: logs/danmaku.log # 日志路径
+  max_size_mb: 50             # 单文件最大(MB)
+  backup_count: 5             # 保留份数
+
+# 显示配置
+display:
+  show_danmaku: true          # 显示弹幕
+  show_gift: true             # 显示礼物
+  show_enter: false           # 显示进场
+  show_follow: true           # 显示关注
+  show_super_chat: true       # 显示SC
+  colorize: true              # 彩色输出
+
+# 分析配置
+analysis:
+  enabled: true               # 启用分析
+  report_interval: 300        # 报告间隔(秒)
+  top_users: 10               # 活跃用户Top N
+  word_cloud: true            # 词频统计
