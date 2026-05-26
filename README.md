@@ -5,11 +5,13 @@
   </p>
   <p>
     基于 asyncio + aiohttp 的高性能 WebSocket 客户端<br>
-    实时抓取 B站直播间弹幕、礼物、SC、进场、关注等消息
+    实时抓取 B站直播间弹幕、礼物、SC、进场、关注等消息<br>
+    内置 <b>Apple 风格 Web 面板</b>，可视化实时弹幕与统计数据
   </p>
   <p>
     <img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+">
     <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
+    <img src="https://img.shields.io/badge/fastapi-0.115%2B-009688" alt="FastAPI">
   </p>
 </div>
 
@@ -18,10 +20,11 @@
 ## ✨ 功能特性
 
 - **实时弹幕** — 自动连接 B站 WebSocket 弹幕服务器，低延迟接收
+- **Web 可视化面板** — FastAPI + SSE 实时推送，Apple 风格毛玻璃 UI，支持弹幕流、统计图表、高频词云
 - **多种消息** — 支持弹幕、礼物、Super Chat、进场、关注、开播/下播事件
 - **自动重连** — 指数退避 + 随机抖动，断线自动恢复
 - **Wbi 签名** — 自动获取 Wbi 密钥，通过 B站反爬验证
-- **统计分析** — 实时统计弹幕数量、活跃用户、词频、礼物排行
+- **统计分析** — 实时统计弹幕数量、活跃用户排行、词频分析、礼物排行
 - **彩色终端** — 使用 `rich` 库实现彩色格式化输出（支持 CJK 对齐）
 - **配置文件** — 支持 YAML 配置文件 + 命令行参数覆盖
 - **可扩展** — 提供消息回调机制，可对接其他处理逻辑
@@ -31,15 +34,10 @@
 ### 方式一：pip 安装（推荐）
 
 ```bash
-# 克隆仓库
-git clone https://github.com/yourusername/bilibili-danmaku.git
+git clone https://github.com/ShiroZhang/bilibili-danmaku.git
 cd bilibili-danmaku
 
-# 安装依赖
 pip install -r requirements.txt
-
-# 或安装为包
-pip install -e .
 ```
 
 ### 方式二：使用虚拟环境
@@ -56,25 +54,29 @@ pip install -r requirements.txt
 ### 1. 配置
 
 ```bash
-# 复制示例配置
 cp config/config.example.yaml config/config.yaml
-
 # 编辑 config.yaml，填入直播间ID
-# room_id: 你的直播间ID
 ```
 
 ### 2. 运行
 
 ```bash
-# 方式一：直接运行
+# CLI 终端模式
 python -m src.main <直播间ID>
 
-# 方式二：配置文件中已设置 room_id
-python -m src.main
+# Web 面板模式（推荐）— 浏览器打开 http://localhost:8080
+python -m src.main <直播间ID> --web
 
-# 方式三：安装后使用 CLI 命令
-bili-danmaku <直播间ID>
+# 自定义端口
+python -m src.main <直播间ID> --web --port 3000
 ```
+
+### Web 面板预览
+
+启动 Web 模式后，浏览器打开 `http://localhost:8080` 即可看到：
+
+- **左侧面板**：弹幕总数、实时速率、礼物/SC 统计、活跃用户排行柱状图、高频词云
+- **右侧面板**：实时弹幕流，自动滚动，支持暂停/恢复
 
 ### 命令行选项
 
@@ -93,6 +95,9 @@ python -m src.main <room_id> [选项]
   --no-color            禁用彩色输出
   --no-stats            禁用统计分析
   --no-file-log         禁用文件日志
+  --web                 启动 Web 可视化面板
+  --host HOST           Web 服务器地址（默认: 0.0.0.0）
+  --port PORT           Web 服务器端口（默认: 8080）
 ```
 
 ### 使用示例
@@ -101,14 +106,14 @@ python -m src.main <room_id> [选项]
 # 基本用法
 python -m src.main 123456
 
+# Web 面板模式
+python -m src.main 123456 --web
+
 # 带认证连接（显示完整用户名）
-python -m src.main 123456 --cookie "your_sessdata"
+python -m src.main 123456 --cookie "your_sessdata" --web
 
-# 显示进场消息，详细日志
+# 纯 CLI 模式，查看所有消息
 python -m src.main 123456 --show-enter -v
-
-# 仅抓取数据，不输出颜色
-python -m src.main 123456 --no-color --no-stats
 ```
 
 ## 🏗️ 项目结构
@@ -124,6 +129,10 @@ bilibili-danmaku/
 │   │   └── messages.py    # 消息类型定义
 │   ├── analyzers/         # 分析模块
 │   │   └── stats.py       # 统计分析器
+│   ├── web/               # Web 面板模块
+│   │   ├── server.py      # FastAPI + SSE 服务端
+│   │   └── templates/
+│   │       └── index.html # Apple 风格前端页面
 │   └── utils/             # 工具模块
 │       ├── config.py      # 配置管理
 │       ├── display.py     # 终端显示（rich）
@@ -138,19 +147,15 @@ bilibili-danmaku/
 ├── pyproject.toml         # 项目元数据
 ├── requirements.txt       # 依赖列表
 ├── LICENSE                # MIT 许可证
-├── .gitignore             # Git 忽略规则
-└── README.md              # 本文件
+├── .gitignore
+└── README.md
 ```
 
 ## 🧪 运行测试
 
 ```bash
-# 安装 dev 依赖后
 pip install pytest
 pytest
-
-# 或
-python -m pytest
 ```
 
 ## 🔧 协议说明
