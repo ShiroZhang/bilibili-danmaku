@@ -105,14 +105,17 @@ async def async_main() -> None:
 
     def handle_signal(sig: int) -> None:
         logger.info("收到信号 %s，正在停止...", signal.Signals(sig).name)
-        asyncio.ensure_future(client.stop())
+        asyncio.create_task(client.stop())
 
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
             loop.add_signal_handler(sig, handle_signal, sig)
         except NotImplementedError:
             # Windows 不支持 add_signal_handler
-            signal.signal(sig, lambda s, _: asyncio.ensure_future(client.stop()))
+            try:
+                signal.signal(sig, lambda s, _: asyncio.create_task(client.stop()))
+            except AttributeError:
+                pass  # SIGTERM 在 Windows 上不存在
 
     # 启动
     try:

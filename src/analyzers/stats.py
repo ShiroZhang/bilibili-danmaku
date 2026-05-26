@@ -6,16 +6,26 @@
 from __future__ import annotations
 
 import time
-from collections import Counter, defaultdict
+from collections import Counter, deque
 from dataclasses import dataclass, field
+
+import jieba
 
 from ..models.messages import (
     DanmakuMessage,
     GiftMessage,
     LiveMessage,
-    MessageType,
     SuperChatMessage,
 )
+
+# 停用词：标点、语气词、高频无意义字符
+_STOP_WORDS: set[str] = {
+    "", " ", "的", "了", "是", "我", "你", "他", "她", "它", "们",
+    "这", "那", "在", "不", "就", "也", "都", "还", "要", "会",
+    "有", "和", "很", "好", "吧", "吗", "呢", "啊", "哦", "嗯",
+    "哈", "呀", "呵", "嘿", "嘛", "啦", "噢", "？", "！", "。",
+    "，", "、", "；", "：", "…", "!", "?", ".", ",",
+}
 
 
 @dataclass
@@ -72,7 +82,7 @@ class StatsAnalyzer:
         self._window = TimeWindowStats()
 
         # 每分钟弹幕数 (滑动窗口)
-        self._danmaku_times: list[float] = []
+        self._danmaku_times: deque[float] = deque()
 
 
     def update(self, msg: LiveMessage) -> None:
@@ -93,7 +103,13 @@ class StatsAnalyzer:
 
         self._user_danmaku[msg.uid] += 1
         self._user_names[msg.uid] = msg.username
-        self._danmaku_times.append(time.time())
+
+        now = time.time()
+        self._danmaku_times.append(now)
+        # 主动清理过期时间戳，避免列表无限增长
+        cutoff = now - 60
+        while self._danmaku_times and self._danmaku_times[0] < cutoff:
+            self._danmaku_times.popleft()
 
         # 词频统计
         if self._word_cloud:
@@ -119,23 +135,20 @@ class StatsAnalyzer:
         self._window.sc_value += msg.price
 
     def _update_word_freq(self, content: str) -> None:
-        """更新词频（简单分词）"""
-        # 移除常见符号，按空格分词
+        """更新词频（jieba 中文分词）"""
         content = content.strip()
         if len(content) < 2:
             return
-        # 简单处理：2-6字的连续字符作为词
-        for length in range(2, min(7, len(content) + 1)):
-            for i in range(len(content) - length + 1):
-                word = content[i : i + length]
-                if not word.isspace():
-                    self._word_counter[word] += 1
+        for word in jieba.cut(content):
+            word = word.strip()
+            if len(word) >= 2 and word not in _STOP_WORDS:
+                self._word_counter[word] += 1
 
     def _clean_old_times(self) -> None:
-        """清理超过60秒的弹幕时间戳"""
+        """清理超过60秒的弹幕时间戳（兜底，_on_danmaku 已主动清理）"""
         cutoff = time.time() - 60
         while self._danmaku_times and self._danmaku_times[0] < cutoff:
-            self._danmaku_times.pop(0)
+            self._danmaku_times.popleft()
 
     @property
     def current_rate(self) -> float:

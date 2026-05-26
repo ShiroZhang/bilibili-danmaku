@@ -1,4 +1,5 @@
 aiohttp>=3.9
 brotli>=1.1
+jieba>=0.42
 PyYAML>=6.0
 rich>=13.0

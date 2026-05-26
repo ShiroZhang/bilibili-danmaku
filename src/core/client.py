@@ -286,9 +286,6 @@ class BilibiliLiveClient:
 
     async def _connect(self) -> None:
         """建立WebSocket连接"""
-        if not self._session:
-            self._session = aiohttp.ClientSession()
-
         self._logger.info("正在连接弹幕服务器...")
         self._ws = await self._session.ws_connect(
             WS_URL,
