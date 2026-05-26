@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>B站直播弹幕面板</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #f5f5f7;
+  --card-bg: rgba(255,255,255,0.72);
+  --card-border: rgba(0,0,0,0.06);
+  --text: #1d1d1f;
+  --text-secondary: #86868b;
+  --text-tertiary: #aeaeb2;
+  --accent: #0071e3;
+  --accent-dim: rgba(0,113,227,0.08);
+  --red: #ff3b30;
+  --orange: #ff9500;
+  --green: #34c759;
+  --purple: #af52de;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.06);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.06), 0 2px 4px rgba(0,0,0,0.04);
+  --radius-sm: 10px;
+  --radius: 16px;
+  --radius-lg: 20px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "Helvetica Neue", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Layout ── */
+.app {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ── Sidebar ── */
+.sidebar {
+  width: 420px;
+  min-width: 420px;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  border-right: 1px solid var(--card-border);
+}
+
+/* ── Header ── */
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px;
+}
+.header-logo {
+  width: 36px; height: 36px; border-radius: 10px;
+  background: linear-gradient(135deg, #fb7299, #ff5e7e);
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 18px; font-weight: 700;
+}
+.header-title { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+.header-status {
+  font-size: 12px; color: var(--green); display: flex; align-items: center; gap: 4px;
+  margin-left: auto;
+}
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+.status-dot.disconnected { background: var(--red); animation: pulse 1.5s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* ── Cards ── */
+.card {
+  background: var(--card-bg);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.3s ease, transform 0.3s ease;
+}
+.card:hover { box-shadow: var(--shadow-md); }
+.card-title {
+  font-size: 12px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.8px; color: var(--text-secondary); margin-bottom: 10px;
+}
+
+/* ── Stats Grid ── */
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.stat-item {
+  background: var(--card-bg);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+}
+.stat-value {
+  font-size: 26px; font-weight: 700; letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
+}
+.stat-label { font-size: 11px; color: var(--text-secondary); margin-top: 2px; font-weight: 500; }
+
+/* ── Rankings ── */
+.rank-list { display: flex; flex-direction: column; gap: 6px; }
+.rank-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; border-radius: var(--radius-sm);
+  background: rgba(0,0,0,0.02); transition: background 0.2s;
+}
+.rank-row:hover { background: rgba(0,0,0,0.04); }
+.rank-num {
+  width: 22px; height: 22px; border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 600; color: var(--text-secondary);
+  background: rgba(0,0,0,0.04);
+}
+.rank-row:nth-child(1) .rank-num { background: var(--orange); color: #fff; }
+.rank-row:nth-child(2) .rank-num { background: #a1a1a6; color: #fff; }
+.rank-row:nth-child(3) .rank-num { background: #d4a574; color: #fff; }
+.rank-name { flex:1; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-count { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+
+/* ── Word Cloud ── */
+.word-cloud {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  justify-content: center; padding: 4px 0;
+}
+.word-tag {
+  padding: 3px 10px; border-radius: 20px; font-weight: 500;
+  transition: transform 0.2s, background 0.2s; cursor: default;
+  white-space: nowrap;
+}
+.word-tag:hover { transform: scale(1.08); }
+.word-tag.s0 { font-size: 12px; color: var(--text-secondary); background: rgba(0,0,0,0.03); }
+.word-tag.s1 { font-size: 13px; color: #5e5e5e; background: rgba(0,0,0,0.04); }
+.word-tag.s2 { font-size: 14px; color: #3a3a3c; background: rgba(0,0,0,0.05); }
+.word-tag.s3 { font-size: 16px; color: #1d1d1f; background: var(--accent-dim); font-weight: 600; }
+.word-tag.s4 { font-size: 18px; color: var(--accent); background: rgba(0,113,227,0.12); font-weight: 700; }
+
+/* ── Chart ── */
+.chart-wrap { position: relative; height: 200px; margin: 0 -8px; }
+
+/* ── Main Feed ── */
+.main {
+  flex: 1; display: flex; flex-direction: column; min-width: 0;
+}
+.feed-header {
+  padding: 20px 28px 12px; font-size: 15px; font-weight: 600;
+  color: var(--text-secondary); letter-spacing: -0.2px;
+  display: flex; align-items: center; gap: 8px;
+}
+.feed-count {
+  font-size: 13px; font-weight: 600; color: var(--accent);
+  background: var(--accent-dim); padding: 2px 10px; border-radius: 20px;
+}
+.feed {
+  flex: 1; overflow-y: auto; padding: 0 24px 24px;
+  scroll-behavior: smooth;
+}
+.feed::-webkit-scrollbar { width: 5px; }
+.feed::-webkit-scrollbar-track { background: transparent; }
+.feed::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.12); border-radius: 10px; }
+
+/* ── Message Items ── */
+.msg {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 14px; border-radius: var(--radius-sm);
+  margin-bottom: 6px; transition: background 0.2s;
+  animation: fadeIn 0.3s ease;
+}
+.msg:hover { background: rgba(0,0,0,0.02); }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+
+.msg-icon {
+  width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 14px;
+}
+.msg-icon.danmaku { background: rgba(0,113,227,0.1); }
+.msg-icon.gift { background: rgba(255,149,0,0.12); }
+.msg-icon.sc { background: rgba(255,59,48,0.1); }
+.msg-icon.enter { background: rgba(52,199,89,0.1); }
+.msg-icon.follow { background: rgba(52,199,89,0.1); }
+
+.msg-body { flex: 1; min-width: 0; }
+.msg-meta {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 2px;
+  font-size: 12px; color: var(--text-secondary);
+}
+.msg-time { color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.badge-tag {
+  font-size: 11px; padding: 1px 6px; border-radius: 4px; font-weight: 500;
+  background: rgba(175,82,222,0.12); color: var(--purple);
+}
+.msg-username { font-weight: 600; color: var(--text); }
+.msg-content { font-size: 14px; line-height: 1.5; word-break: break-all; }
+
+.msg.danmaku .msg-content { color: var(--text); }
+.msg.gift .msg-content { color: var(--orange); font-weight: 500; }
+.msg.sc .msg-content { color: var(--red); font-weight: 600; font-size: 15px; }
+.msg.enter .msg-content, .msg.follow .msg-content { color: var(--text-secondary); font-size: 13px; }
+
+.gift-value {
+  font-size: 11px; color: var(--orange); font-weight: 500;
+  margin-left: auto; white-space: nowrap;
+}
+.sc-price {
+  font-size: 13px; color: var(--red); font-weight: 700;
+  margin-left: auto; white-space: nowrap;
+}
+
+/* ── Auto-scroll pause ── */
+.feed.paused { }
+.pause-btn {
+  position: fixed; bottom: 24px; right: 28px; z-index: 10;
+  width: 40px; height: 40px; border-radius: 20px; border: none;
+  background: var(--card-bg); backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: var(--shadow-md); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; transition: all 0.2s;
+}
+.pause-btn:hover { transform: scale(1.05); box-shadow: 0 8px 24px rgba(0,0,0,0.1); }
+
+/* ── Empty State ── */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 100%; color: var(--text-tertiary); gap: 8px;
+}
+.empty-icon { font-size: 48px; opacity: 0.3; }
+.empty-text { font-size: 15px; }
+
+/* ── Responsive ── */
+@media (max-width: 860px) {
+  .app { flex-direction: column; }
+  .sidebar { width: 100%; min-width: 0; max-height: 45vh; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="header">
+      <div class="header-logo">B</div>
+      <div class="header-title">弹幕直播面板</div>
+      <div class="header-status">
+        <span class="status-dot disconnected" id="statusDot"></span>
+        <span id="statusText">等待连接</span>
+      </div>
+    </div>
+
+    <!-- Overview Stats -->
+    <div class="stats-grid">
+      <div class="stat-item">
+        <div class="stat-value" id="valDanmaku">0</div>
+        <div class="stat-label">弹幕总数</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="valRate">0<span style="font-size:15px">/min</span></div>
+        <div class="stat-label">当前速率</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="valGifts">0</div>
+        <div class="stat-label">礼物总数</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="valSC">0</div>
+        <div class="stat-label">醒目留言 SC</div>
+      </div>
+    </div>
+
+    <!-- Top Users Chart -->
+    <div class="card">
+      <div class="card-title">活跃用户排行</div>
+      <div class="chart-wrap"><canvas id="userChart"></canvas></div>
+    </div>
+
+    <!-- Word Cloud -->
+    <div class="card">
+      <div class="card-title">高频词汇</div>
+      <div class="word-cloud" id="wordCloud">
+        <span style="color:var(--text-tertiary);font-size:13px">等待数据...</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Feed -->
+  <main class="main">
+    <div class="feed-header">
+      实时弹幕流
+      <span class="feed-count" id="feedCount">0</span>
+    </div>
+    <div class="feed" id="feed">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">💬</div>
+        <div class="empty-text">等待弹幕数据...</div>
+      </div>
+    </div>
+  </main>
+
+  <button class="pause-btn" id="pauseBtn" title="暂停滚动">❚❚</button>
+</div>
+
+<script>
+// ── State ──
+let msgCount = 0;
+let isPaused = false;
+let userChart = null;
+
+// ── DOM ──
+const feed = document.getElementById('feed');
+const feedCount = document.getElementById('feedCount');
+const emptyState = document.getElementById('emptyState');
+const pauseBtn = document.getElementById('pauseBtn');
+const statusDot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+
+// ── SSE ──
+const evtSource = new EventSource('/api/stream');
+evtSource.onopen = () => {
+  statusDot.classList.remove('disconnected');
+  statusText.textContent = '已连接';
+};
+evtSource.onerror = () => {
+  statusDot.classList.add('disconnected');
+  statusText.textContent = '重连中';
+};
+
+evtSource.addEventListener('message', (e) => {
+  const msg = JSON.parse(e.data);
+  appendMessage(msg);
+  updateFeedCount();
+});
+
+// ── Message Rendering ──
+function appendMessage(msg) {
+  if (emptyState) emptyState.remove();
+
+  const div = document.createElement('div');
+  div.className = `msg ${msg.type.toLowerCase()}`;
+
+  // Icon
+  const icons = {
+    DANMAKU: '💬', GIFT: '🎁', SUPER_CHAT: '📢',
+    ENTER: '👋', FOLLOW: '❤️', LIVE_START: '🔴', LIVE_END: '⏹️'
+  };
+  const iconClass = {
+    DANMAKU: 'danmaku', GIFT: 'gift', SUPER_CHAT: 'sc',
+    ENTER: 'enter', FOLLOW: 'enter'
+  };
+
+  div.innerHTML = buildMessageHTML(msg, icons, iconClass);
+  feed.appendChild(div);
+
+  if (!isPaused) {
+    div.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }
+
+  // Limit feed items
+  while (feed.children.length > 500) {
+    feed.firstChild.remove();
+  }
+}
+
+function buildMessageHTML(msg, icons, iconClass) {
+  const icon = icons[msg.type] || '📌';
+  const cls = iconClass[msg.type] || 'danmaku';
+  let metaHTML = `<span class="msg-time">${msg.time_str}</span>`;
+
+  if (msg.badge_name) {
+    metaHTML += `<span class="badge-tag">${msg.badge_name} ${msg.badge_level}</span>`;
+  }
+
+  switch (msg.type) {
+    case 'DANMAKU':
+      metaHTML += `<span class="msg-username">${esc(msg.username)}</span>`;
+      if (msg.user_level > 0) metaHTML += `<span style="font-size:11px;color:var(--text-tertiary)">UL${msg.user_level}</span>`;
+      return `
+        <div class="msg-icon ${cls}">${icon}</div>
+        <div class="msg-body">
+          <div class="msg-meta">${metaHTML}</div>
+          <div class="msg-content">${esc(msg.content)}</div>
+        </div>`;
+
+    case 'GIFT':
+      metaHTML += `<span class="msg-username">${esc(msg.username)}</span>`;
+      const giftVal = msg.price > 0 ? ` (￥${(msg.price * msg.gift_count / 1000).toFixed(1)})` : '';
+      return `
+        <div class="msg-icon ${cls}">${icon}</div>
+        <div class="msg-body">
+          <div class="msg-meta">${metaHTML}</div>
+          <div class="msg-content">送出 ${esc(msg.gift_name)} x${msg.gift_count}</div>
+        </div>
+        ${giftVal ? `<span class="gift-value">${giftVal}</span>` : ''}`;
+
+    case 'SUPER_CHAT':
+      metaHTML += `<span class="msg-username">${esc(msg.username)}</span>`;
+      return `
+        <div class="msg-icon ${cls}">${icon}</div>
+        <div class="msg-body">
+          <div class="msg-meta">${metaHTML}</div>
+          <div class="msg-content">${esc(msg.content)}</div>
+        </div>
+        <span class="sc-price">￥${msg.price}</span>`;
+
+    case 'ENTER':
+      return `
+        <div class="msg-icon ${cls}">${icon}</div>
+        <div class="msg-body">
+          <div class="msg-meta">${metaHTML}</div>
+          <div class="msg-content">${esc(msg.username)} 进入直播间</div>
+        </div>`;
+
+    case 'FOLLOW':
+      return `
+        <div class="msg-icon ${cls}">${icon}</div>
+        <div class="msg-body">
+          <div class="msg-meta">${metaHTML}</div>
+          <div class="msg-content">${esc(msg.username)} 关注了主播</div>
+        </div>`;
+
+    default:
+      metaHTML += `<span>${msg.type}</span>`;
+      return `
+        <div class="msg-icon ${cls}">${icon}</div>
+        <div class="msg-body">
+          <div class="msg-meta">${metaHTML}</div>
+        </div>`;
+  }
+}
+
+function esc(s) {
+  if (!s) return '';
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function updateFeedCount() {
+  msgCount++;
+  feedCount.textContent = msgCount;
+}
+
+// ── Pause / Resume ──
+pauseBtn.addEventListener('click', () => {
+  isPaused = !isPaused;
+  pauseBtn.textContent = isPaused ? '▶' : '❚❚';
+  feed.classList.toggle('paused', isPaused);
+});
+
+// ── Stats Polling ──
+async function fetchStats() {
+  try {
+    const resp = await fetch('/api/stats');
+    const data = await resp.json();
+    if (data.error) return;
+    updateStats(data);
+  } catch(e) {}
+}
+
+function updateStats(data) {
+  document.getElementById('valDanmaku').textContent = fmtNum(data.total_danmaku);
+  document.getElementById('valRate').innerHTML = `${Math.round(data.current_rate)}<span style="font-size:15px">/min</span>`;
+  document.getElementById('valGifts').textContent = fmtNum(data.total_gifts);
+  document.getElementById('valSC').textContent = fmtNum(data.total_sc);
+
+  // User chart
+  updateUserChart(data.top_users || []);
+
+  // Word cloud
+  updateWordCloud(data.top_words || []);
+}
+
+function fmtNum(n) {
+  if (n >= 10000) return (n / 10000).toFixed(1) + '万';
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
+  return String(n);
+}
+
+// ── Chart.js ──
+function updateUserChart(users) {
+  const ctx = document.getElementById('userChart');
+  const labels = users.slice(0, 10).map(u => u.name.length > 8 ? u.name.slice(0,7)+'…' : u.name);
+  const values = users.slice(0, 10).map(u => u.count);
+
+  if (userChart) {
+    userChart.data.labels = labels;
+    userChart.data.datasets[0].data = values;
+    userChart.update('none');
+    return;
+  }
+
+  userChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{
+        data: values,
+        backgroundColor: values.map((_, i) =>
+          i === 0 ? 'rgba(0,113,227,0.7)' :
+          i === 1 ? 'rgba(0,113,227,0.5)' :
+          i === 2 ? 'rgba(0,113,227,0.35)' :
+          'rgba(0,113,227,0.2)'
+        ),
+        borderRadius: 6,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { display: false } },
+      scales: {
+        x: { display: false, beginAtZero: true },
+        y: {
+          ticks: { font: { family: '-apple-system', size: 11 }, color: '#86868b', padding: 4 },
+          grid: { display: false },
+          border: { display: false }
+        }
+      },
+      animation: { duration: 400 },
+    }
+  });
+}
+
+// ── Word Cloud ──
+function updateWordCloud(words) {
+  const container = document.getElementById('wordCloud');
+  if (!words.length) {
+    container.innerHTML = '<span style="color:var(--text-tertiary);font-size:13px">等待数据...</span>';
+    return;
+  }
+
+  const maxCount = words[0]?.count || 1;
+  const html = words.slice(0, 40).map(w => {
+    const ratio = w.count / maxCount;
+    let cls = 's0';
+    if (ratio > 0.8) cls = 's4';
+    else if (ratio > 0.6) cls = 's3';
+    else if (ratio > 0.4) cls = 's2';
+    else if (ratio > 0.2) cls = 's1';
+    return `<span class="word-tag ${cls}">${esc(w.word)}</span>`;
+  }).join('');
+  container.innerHTML = html;
+}
+
+// ── Init ──
+setInterval(fetchStats, 3000);
+fetchStats();
+</script>
+</body>
+</html>

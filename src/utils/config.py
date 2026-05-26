@@ -52,6 +52,13 @@ class AnalysisConfig:
 
 
 @dataclass
+class WebConfig:
+    host: str = "0.0.0.0"
+    port: int = 8080
+    max_feed_items: int = 500
+
+
+@dataclass
 class Config:
     """应用配置"""
     room_id: int = 0
@@ -62,6 +69,7 @@ class Config:
     logging: LoggingConfig = field(default_factory=LoggingConfig)
     display: DisplayConfig = field(default_factory=DisplayConfig)
     analysis: AnalysisConfig = field(default_factory=AnalysisConfig)
+    web: WebConfig = field(default_factory=WebConfig)
 
     @classmethod
     def load(cls, path: str | Path = "config/config.yaml") -> Config:
@@ -122,6 +130,14 @@ class Config:
             report_interval=analysis.get("report_interval", 300),
             top_users=analysis.get("top_users", 10),
             word_cloud=analysis.get("word_cloud", True),
+        )
+
+        # web 配置
+        web = data.get("web", {})
+        config.web = WebConfig(
+            host=web.get("host", "0.0.0.0"),
+            port=web.get("port", 8080),
+            max_feed_items=web.get("max_feed_items", 500),
         )
 
         return config

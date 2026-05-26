@@ -40,3 +40,9 @@ analysis:
   report_interval: 300        # 报告间隔(秒)
   top_users: 10               # 活跃用户Top N
   word_cloud: true            # 词频统计
+
+# Web 面板配置
+web:
+  host: "0.0.0.0"             # 监听地址
+  port: 8080                  # 监听端口
+  max_feed_items: 500         # 最大弹幕流条数
